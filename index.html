@@ -207,7 +207,8 @@ const db=getDatabase(initializeApp({
 let cls=null;
 const R=p=>ref(db,'shapes/'+cls+(p?'/'+p:''));
 const $=i=>document.getElementById(i);
-const isT=new URLSearchParams(location.search).has('teacher');
+const isT=location.hash==='#teacher';
+addEventListener('hashchange',()=>location.reload());
 let off=0;onValue(ref(db,'.info/serverTimeOffset'),s=>{off=s.val()||0});
 const now=()=>Date.now()+off;
 const fmt=ms=>(ms/1000).toFixed(1)+'초';
