@@ -841,7 +841,7 @@ function enter(){
 
 /* ===== 교사 화면 ===== */
 let players={},tscores={},level='easy',kindSel='all',unit='all';
-const TYS={sym:[['all','섞어서'],['p','점대칭'],['l','선대칭']],box:[['all','섞어서'],['c','겨냥도'],['n','전개도']],area:[['all','섞어서'],['k:a','그리기'],['k:q','구하기'],['rect','직사각형·정사각형'],['para','평행사변형'],['tri','삼각형'],['rho','마름모'],['trap','사다리꼴'],['poly','ㄱ자·T자 도형']]};
+const TYS={sym:[['all','섞어서'],['p','점대칭'],['l','선대칭']],box:[['all','섞어서'],['c','겨냥도'],['n','전개도']],area:[['all','섞어서'],['k:a','그리기'],['k:q','구하기']]};
 function renderTy(){
   const sg=$('tySeg');sg.replaceChildren();$('tyGrp').hidden=!TYS[unit];
   (TYS[unit]||[]).forEach(t=>{const l=document.createElement('label'),i=document.createElement('input'),sp=document.createElement('span');
