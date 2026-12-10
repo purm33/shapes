@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>대칭 지오보드 대결</title>
+<title>도형 지오보드 대결</title>
 <style>
 :root{--bg:#f2f5f8;--card:#fff;--ink:#16212c;--mut:#566574;--line:#d3dce5;--board:#d7e2ec;--peg:#7f92a5;--acc:#d6336c;--me:#1971c2;--ok:#2b8a3e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1620;--card:#16212d;--ink:#e9eff5;--mut:#9aabbb;--line:#2b3a49;--board:#1d2b3a;--peg:#6f8499;--acc:#f06595;--me:#4dabf7;--ok:#69db7c;color-scheme:dark}}
@@ -76,17 +76,25 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
 .guide ol{margin:8px 0 0;padding-left:22px}
 .guide li{margin:6px 0}
 .guide ul{margin:4px 0 0;padding-left:18px}
+.gline{stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.given.net{stroke-width:3}
+.band.dash{stroke-dasharray:10 9;stroke-linecap:butt}
+.ansS{stroke:var(--ok);stroke-width:4;opacity:.75}
+.ansD{stroke:var(--ok);stroke-width:4;stroke-dasharray:8 7;opacity:.75}
+.ansR{fill:none;stroke:var(--ok);stroke-width:4;stroke-dasharray:1 10;stroke-linecap:round}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style></head>
 <body>
 <main class="app" id="app">
-  <header><h1>대칭 지오보드 대결</h1><p class="sub" id="sub"></p></header>
+  <header><h1>도형 지오보드 대결</h1><p class="sub" id="sub"></p></header>
 
   <!-- 학생 안내 (대결이 시작되면 숨겨짐) -->
   <details class="card guide" id="sguide" open>
     <summary>학생 안내</summary>
     <ol>
       <li>자기 반과 번호를 정확히 확인하세요.</li>
-      <li>게임 시작 전에 연습을 하세요. (대응점 연결선을 누르면 도움이 됩니다.)</li>
+      <li>게임 시작 전에 연습을 하세요. (대칭 문제는 대응점 연결선을 누르면 도움이 됩니다.)</li>
+      <li>겨냥도 문제에서 보이지 않는 모서리는 「점선으로 그리기」를 누른 뒤 그려요.</li>
       <li>게임이 시작되면 빨리 완성하는 순서대로 점수를 얻어요.</li>
     </ol>
   </details>
@@ -107,12 +115,13 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
     <p class="msg" id="msg" aria-live="polite"></p>
   </section>
   <div class="card board" id="boardCard" hidden>
-    <svg id="svg" role="img" aria-label="점대칭 지오보드"></svg>
+    <svg id="svg" role="img" aria-label="지오보드"></svg>
     <div class="veil" id="veil" hidden></div>
   </div>
   <div class="tools" id="tools" hidden>
     <button class="btn" id="undo" type="button">되돌리기</button>
     <button class="btn" id="clear" type="button">모두 지우기</button>
+    <button class="btn" id="dash" type="button" aria-pressed="false" hidden>점선으로 그리기</button>
     <label class="check" id="linkWrap"><input type="checkbox" id="links"><span>대응점 연결선</span></label>
     <button class="btn" id="newp" type="button">새 연습 문제</button>
   </div>
@@ -131,6 +140,7 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
       <summary>게임 안내</summary>
       <ol>
         <li><b>시작 전:</b> 학생들은 자기 반과 번호를 고른 뒤, 혼자 연습 문제를 풀며 기다려요.</li>
+        <li><b>유형:</b> 고른 유형은 학생들의 연습 문제에도 바로 적용돼요. 겨냥도는 빠진 모서리(보이지 않는 모서리는 점선)를, 전개도는 빠진 면을 그려 넣는 문제예요.</li>
         <li><b>시작:</b> 반, 난이도, 유형을 고르고 <b>시작</b>을 누르면 3초 카운트다운 뒤 그 반 학생 모두에게 같은 문제가 나와요.</li>
         <li><b>대결:</b> 도형을 먼저 완성한 순서대로 순위가 정해져요. 완성하면 초록색으로 바뀌고 기록이 자동으로 저장돼요.</li>
         <li><b>종료:</b> <b>종료</b>를 누르면 점수가 계산돼요.
@@ -157,9 +167,13 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
       </div></div>
       <div class="grp"><span class="lab">유형</span>
       <div class="seg" role="radiogroup" aria-label="유형">
-        <label><input type="radio" name="ty" value="all" checked><span>섞어서</span></label>
+        <label><input type="radio" name="ty" value="sym" checked><span>대칭 섞기</span></label>
         <label><input type="radio" name="ty" value="p"><span>점대칭</span></label>
         <label><input type="radio" name="ty" value="l"><span>선대칭</span></label>
+        <label><input type="radio" name="ty" value="c"><span>겨냥도</span></label>
+        <label><input type="radio" name="ty" value="n"><span>전개도</span></label>
+        <label><input type="radio" name="ty" value="cub"><span>직육면체 섞기</span></label>
+        <label><input type="radio" name="ty" value="all"><span>모두 섞기</span></label>
       </div></div>
       <button class="btn main" id="tgo" type="button">시작</button>
       <button class="btn" id="treset" type="button">전체 초기화</button>
@@ -231,10 +245,25 @@ const PL=[
  ['hard','별',[[5,0],[4,3],[0,3],[3,5],[1,9],[5,7]]],['hard','나비',[[5,3],[3,1],[0,1],[1,5],[0,9],[3,9],[5,7]]],
  ['hard','성',[[5,2],[4,2],[4,0],[2,0],[2,2],[0,2],[0,10],[5,10]]]
 ];
-const PZ=PP.map(e=>[e[0],e[1],e[2],'p']).concat(PL.map(e=>[e[0],e[1],e[2],'l']));
+/* 직육면체 문제(5-2 5단원): 문제 모양은 시드(s)로 만들어서 같은 라운드의 학생들은 모두 같은 문제를 받는다 */
+const PC=[
+ ['easy','직육면체 겨냥도: 보이지 않는 모서리','c'],['mid','직육면체 겨냥도: 빠진 모서리','c'],['hard','직육면체 겨냥도: 앞면에서 시작','c'],
+ ['easy','정육면체 전개도: 빠진 면 1개','n'],['mid','직육면체 전개도: 빠진 면 1개','n'],['hard','직육면체 전개도: 빠진 면 2개','n']
+];
+const PZ=PP.map(e=>[e[0],e[1],e[2],'p']).concat(PL.map(e=>[e[0],e[1],e[2],'l'])).concat(PC.map(e=>[e[0],e[1],null,e[2]]));
+const kOk=(k,sel)=>!sel||sel==='all'||(sel==='sym'?(k==='p'||k==='l'):sel==='cub'?(k==='c'||k==='n'):k===sel);
+/* 유형을 먼저 고르게 뽑고, 그 안에서 문제를 뽑는다 */
+function pickIdx(lv,sel){
+  let ok=PZ.map((p,i)=>i).filter(i=>(lv==='all'||PZ[i][0]===lv)&&kOk(PZ[i][3],sel));
+  if(!ok.length)ok=PZ.map((p,i)=>i);
+  const ks=[...new Set(ok.map(i=>PZ[i][3]))],k=ks[Math.floor(Math.random()*ks.length)],c=ok.filter(i=>PZ[i][3]===k);
+  return c[Math.floor(Math.random()*c.length)];
+}
 const LET='ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌ';
 function inst(i,f){
   const kind=PZ[i][3];
+  if(kind==='c')return genCub(PZ[i][0],mb(f.s||1),PZ[i][1]);
+  if(kind==='n')return genNet(PZ[i][0],mb(f.s||1),PZ[i][1]);
   let p=PZ[i][2].map(a=>[a[0],a[1]]);
   if(f.t)p=p.map(a=>[a[1],a[0]]);
   if(f.x)p=p.map(a=>[10-a[0],a[1]]);
@@ -251,7 +280,78 @@ function prim(ss){const s=new Set();ss.forEach(g=>{const dx=g[1][0]-g[0][0],dy=g
 const poly=p=>p.map((a,i)=>[a,p[(i+1)%p.length]]);
 const chain=p=>p.slice(1).map((a,i)=>[p[i],a]);
 const segsOf=z=>z.closed?poly(z.rpts):chain(z.rpts);
-function isDone(){const m=prim(segs);if(m.size!==pz.target.size)return false;for(const k of m)if(!pz.target.has(k))return false;return true}
+/* ===== 직육면체 문제 만들기 ===== */
+function mb(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const ri=(r,lo,hi)=>lo+Math.floor(r()*(hi-lo+1)),pk=(r,a)=>a[Math.floor(r()*a.length)];
+function shuf(r,a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const sub=(a,b)=>{for(const k of a)if(!b.has(k))return false;return true};
+const uni=(a,b)=>new Set([...a,...b]);
+/* 겨냥도: 앞면은 직사각형, 뒷면은 비스듬히 옮긴 직사각형. 앞면 안쪽에 들어가는 뒤 꼭짓점에 모인 모서리 3개가 보이지 않는 모서리 */
+function genCub(lv,r,n){
+  const SH=[[2,-2],[1,-1],[2,-1],[3,-2],[3,-1],[-2,-2],[-1,-1],[-2,-1],[-3,-2],[-3,-1]];
+  let w,h,sx,sy;
+  do{w=ri(r,2,6);h=ri(r,2,5);[sx,sy]=pk(r,SH)}while(!(Math.abs(sx)<w&&Math.abs(sy)<h&&w+Math.abs(sx)<=10&&h+Math.abs(sy)<=10));
+  const x0=ri(r,Math.max(0,-sx),10-w-Math.max(0,sx)),y0=ri(r,Math.max(0,-sy),10-h-Math.max(0,sy));
+  const V=(i,j,b)=>[x0+i*w+(b?sx:0),y0+j*h+(b?sy:0)];
+  const cx=sx>0?0:1,cy=sy<0?1:0,E=[];
+  [0,1].forEach(b=>{E.push({s:[V(0,0,b),V(1,0,b)],k:b?'b':'f',h:!!b&&cy===0});E.push({s:[V(0,1,b),V(1,1,b)],k:b?'b':'f',h:!!b&&cy===1});
+    E.push({s:[V(0,0,b),V(0,1,b)],k:b?'b':'f',h:!!b&&cx===0});E.push({s:[V(1,0,b),V(1,1,b)],k:b?'b':'f',h:!!b&&cx===1})});
+  [0,1].forEach(i=>[0,1].forEach(j=>E.push({s:[V(i,j,0),V(i,j,1)],k:'d',h:i===cx&&j===cy})));
+  const vis=E.filter(e=>!e.h),hid=E.filter(e=>e.h);
+  let giv,ms;
+  if(lv==='easy'){giv=vis;ms=[]}
+  else if(lv==='mid'){const o=shuf(r,vis.filter(e=>e.k!=='f')).slice(0,2);ms=o;giv=vis.filter(e=>!o.includes(e))}
+  else{const d=pk(r,vis.filter(e=>e.k==='d'));giv=vis.filter(e=>e.k==='f'||e===d);ms=vis.filter(e=>!giv.includes(e))}
+  const z={n,kind:'c',gsegs:giv.map(e=>e.s),mS:ms.map(e=>e.s),mD:hid.map(e=>e.s)};
+  z.givS=prim(z.gsegs);z.missS=prim(z.mS);z.missD=prim(z.mD);return z;
+}
+/* 전개도: 직육면체를 바닥에서 굴리며 면을 하나씩 찍어서 만든다. 굴릴 때 바닥에 닿는 면 번호(o.B)가 겹치지 않으면 올바른 전개도 */
+function roll(s,d){const o=s.o;
+  if(d==='R')return{x:s.x+s.u,y:s.y,u:s.H,v:s.v,H:s.u,o:{B:o.R,R:o.T,T:o.L,L:o.B,D:o.D,U:o.U}};
+  if(d==='L')return{x:s.x-s.H,y:s.y,u:s.H,v:s.v,H:s.u,o:{B:o.L,L:o.T,T:o.R,R:o.B,D:o.D,U:o.U}};
+  if(d==='D')return{x:s.x,y:s.y+s.v,u:s.u,v:s.H,H:s.v,o:{B:o.D,D:o.T,T:o.U,U:o.B,L:o.L,R:o.R}};
+  return{x:s.x,y:s.y-s.H,u:s.u,v:s.H,H:s.v,o:{B:o.U,U:o.T,T:o.D,D:o.B,L:o.L,R:o.R}};
+}
+const ov=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+const rSegs=q=>poly([[q.x,q.y],[q.x+q.w,q.y],[q.x+q.w,q.y+q.h],[q.x,q.y+q.h]]);
+const inB=q=>q.x>=0&&q.y>=0&&q.x+q.w<=10&&q.y+q.h<=10;
+function okNet(rs,dims){
+  if(rs.length!==6)return false;
+  for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(ov(rs[i],rs[j]))return false;
+  const rem=dims.slice(),a=rs[0];let k=rem.indexOf(a.w);if(k<0)return false;rem.splice(k,1);k=rem.indexOf(a.h);if(k<0)return false;rem.splice(k,1);
+  const id=new Map([[0,0]]),used=new Set([0]),st=[{x:a.x,y:a.y,u:a.w,v:a.h,H:rem[0],o:{B:0,T:1,L:2,R:3,D:4,U:5}}];
+  while(st.length){const s=st.pop();for(const d of 'RLDU'){const t=roll(s,d),j=rs.findIndex(q=>q.x===t.x&&q.y===t.y&&q.w===t.u&&q.h===t.v);
+    if(j<0||id.has(j))continue;if(used.has(t.o.B))return false;id.set(j,t.o.B);used.add(t.o.B);st.push(t)}}
+  return id.size===6;
+}
+function cands(rs,dims){const out=[],seen=new Set(),ds=[...new Set(dims)];
+  rs.forEach(q=>ds.forEach(d=>[{x:q.x+q.w,y:q.y,w:d,h:q.h},{x:q.x-d,y:q.y,w:d,h:q.h},{x:q.x,y:q.y+q.h,w:q.w,h:d},{x:q.x,y:q.y-d,w:q.w,h:d}].forEach(c=>{
+    const k=c.x+','+c.y+','+c.w+','+c.h;if(seen.has(k)||!inB(c)||rs.some(q=>ov(q,c)))return;seen.add(k);out.push(c)})));
+  return out}
+function genNet(lv,r,n){
+  const DL=[[1,2,3],[2,2,3],[1,2,2],[1,1,3],[1,3,2],[2,2,1],[1,1,2],[2,3,1]];
+  for(let tries=0;tries<400;tries++){
+    const dims=lv==='easy'?[2,2,2]:pk(r,DL).slice(),p=shuf(r,dims);
+    const F=[{r:{x:0,y:0,w:p[0],h:p[1]},s:{x:0,y:0,u:p[0],v:p[1],H:p[2],o:{B:0,T:1,L:2,R:3,D:4,U:5}},par:-1}],used=new Set([0]);
+    for(let gd=0;F.length<6&&gd<300;gd++){const fi=Math.floor(r()*F.length),t=roll(F[fi].s,pk(r,'RLDU'));if(used.has(t.o.B))continue;
+      const q={x:t.x,y:t.y,w:t.u,h:t.v};if(F.some(f=>ov(f.r,q)))continue;used.add(t.o.B);F.push({r:q,s:t,par:fi})}
+    if(F.length<6)continue;
+    const mx=Math.min(...F.map(f=>f.r.x)),my=Math.min(...F.map(f=>f.r.y)),W=Math.max(...F.map(f=>f.r.x+f.r.w))-mx,H=Math.max(...F.map(f=>f.r.y+f.r.h))-my;
+    if(W>10||H>10)continue;
+    const ox=ri(r,0,10-W)-mx,oy=ri(r,0,10-H)-my;F.forEach(f=>{f.r={x:f.r.x+ox,y:f.r.y+oy,w:f.r.w,h:f.r.h}});
+    const nm=lv==='hard'?2:1,gone=new Set();
+    for(let m=0;m<nm;m++){const lf=F.map((f,i)=>i).filter(i=>!gone.has(i)&&((F[i].par>=0&&!gone.has(F[i].par)?1:0)+F.filter((g2,j)=>g2.par===i&&!gone.has(j)).length)===1);gone.add(pk(r,lf))}
+    const giv=F.filter((f,i)=>!gone.has(i)).map(f=>f.r),givS=prim(giv.flatMap(rSegs)),sols=[],sk=new Set();
+    const addSol=rs=>{const k=rs.map(q=>q.x+','+q.y+','+q.w+','+q.h).sort().join('|');if(sk.has(k))return;sk.add(k);const all=prim(rs.flatMap(rSegs));sols.push({rs,all,need:new Set([...all].filter(e=>!givS.has(e)))})};
+    cands(giv,dims).forEach(c1=>{if(nm===1){if(okNet(giv.concat([c1]),dims))addSol([c1])}else cands(giv.concat([c1]),dims).forEach(c2=>{if(okNet(giv.concat([c1,c2]),dims))addSol([c1,c2])})});
+    if(!sols.length)continue;
+    return{n,kind:'n',giv,givS,sols,miss:nm};
+  }
+}
+function isDone(){
+  if(pz.kind==='c'){const S=prim(segs.filter(s=>!s[2])),D=prim(segs.filter(s=>s[2]));return sub(pz.missS,S)&&sub(S,uni(pz.givS,pz.missS))&&sub(pz.missD,D)&&sub(D,pz.missD)}
+  if(pz.kind==='n'){const S=prim(segs);for(const so of pz.sols)if(so.need.size&&sub(so.need,S)&&sub(S,uni(pz.givS,so.all))){pz.hit=so;return true}return false}
+  const m=prim(segs);if(m.size!==pz.target.size)return false;for(const k of m)if(!pz.target.has(k))return false;return true}
 
 /* ===== 보드 ===== */
 const CELL=40,PAD=34,VB=PAD*2+CELL*10,MID=PAD+CELL*5,NS='http://www.w3.org/2000/svg';
@@ -264,7 +364,7 @@ function buildBoard(){
   svg.setAttribute('viewBox','0 0 '+VB+' '+VB);
   el('rect',{x:0,y:0,width:VB,height:VB,rx:16,'class':'bg'},svg);
   ['link','pegs','ctr','given','answer','player','sel','lab'].forEach(n=>G[n]=el('g',{},svg));
-  for(let y=0;y<=10;y++)for(let x=0;x<=10;x++)if(!(x===5&&y===5))el('circle',{cx:px(x),cy:px(y),r:4,'class':'peg'},G.pegs);
+  for(let y=0;y<=10;y++)for(let x=0;x<=10;x++)el('circle',{cx:px(x),cy:px(y),r:4,'class':'peg'},G.pegs);
   svg.addEventListener('pointerdown',e=>{e.preventDefault();onTap(e)});
 }
 const pts2s=p=>p.map(a=>px(a[0])+','+px(a[1])).join(' ');
@@ -272,7 +372,8 @@ function lab(p,t,c,dy){el('text',{x:px(p[0])+8,y:px(p[1])+(dy===undefined?-8:dy)
 function render(){
   Object.keys(G).forEach(n=>{if(n!=='pegs')G[n].replaceChildren()});
   if(!pz)return;
-  if(pz.kind==='p'){
+  if(pz.kind==='c'||pz.kind==='n'){}
+  else if(pz.kind==='p'){
     el('circle',{cx:MID,cy:MID,r:6.5,'class':'ctr'},G.ctr);
     el('circle',{cx:MID,cy:MID,r:12,'class':'ctr-ring'},G.ctr);
     el('text',{x:MID+15,y:MID+22,'class':'ctr-t'},G.ctr).textContent='대칭의 중심';
@@ -282,15 +383,21 @@ function render(){
     else{el('line',{x1:PAD-12,y1:MID,x2:e,y2:MID,'class':'axis'},G.ctr);el('text',{x:VB-62,y:MID-8,'class':'ctr-t'},G.ctr).textContent='대칭축'}
   }
   const showG=mode==='practice'||live||finished||g.state==='done';
-  if(showG){
+  if(showG&&pz.kind==='c')pz.gsegs.forEach(s=>el('line',{x1:px(s[0][0]),y1:px(s[0][1]),x2:px(s[1][0]),y2:px(s[1][1]),'class':'gline'},G.given));
+  else if(showG&&pz.kind==='n')pz.giv.forEach(q=>el('rect',{x:px(q.x),y:px(q.y),width:q.w*CELL,height:q.h*CELL,'class':'given net'},G.given));
+  else if(showG){
     if(mode==='practice'&&$('links').checked)pz.pts.forEach((p,i)=>{const q=pz.rpts[i];el('line',{x1:px(p[0]),y1:px(p[1]),x2:px(q[0]),y2:px(q[1]),'class':'link'},G.link)});
     el(pz.closed?'polygon':'polyline',{points:pts2s(pz.pts),'class':'given'+(pz.closed?'':' open')},G.given);
     pz.pts.forEach((p,i)=>{el('circle',{cx:px(p[0]),cy:px(p[1]),r:4.5,'class':'gdot'},G.given);lab(p,LET[i]||'')});
     if(mode==='practice'&&$('links').checked)pz.rpts.forEach((p,i)=>lab(p,(LET[i]||'')+'\u2032','t',pz.pts.some(a=>a[0]===p[0]&&a[1]===p[1])?20:-8));
   }
-  if(showAns)segsOf(pz).forEach(s=>el('line',{x1:px(s[0][0]),y1:px(s[0][1]),x2:px(s[1][0]),y2:px(s[1][1]),'class':'answer'},G.answer));
-  if(finished)el('polygon',{points:pts2s(pz.kind==='p'?pz.pts.concat(pz.rpts):pz.pts.concat(pz.rpts.slice().reverse())),'class':'okfill'},G.player);
-  segs.forEach(s=>el('line',{x1:px(s[0][0]),y1:px(s[0][1]),x2:px(s[1][0]),y2:px(s[1][1]),'class':'band'+(finished?' ok':'')},G.player));
+  const ln=(s,c)=>el('line',{x1:px(s[0][0]),y1:px(s[0][1]),x2:px(s[1][0]),y2:px(s[1][1]),'class':c},G.answer);
+  if(showAns&&pz.kind==='c'){pz.mS.forEach(s=>ln(s,'ansS'));pz.mD.forEach(s=>ln(s,'ansD'))}
+  else if(showAns&&pz.kind==='n')pz.sols[0].rs.forEach(q=>el('rect',{x:px(q.x),y:px(q.y),width:q.w*CELL,height:q.h*CELL,'class':'ansR'},G.answer));
+  else if(showAns)segsOf(pz).forEach(s=>el('line',{x1:px(s[0][0]),y1:px(s[0][1]),x2:px(s[1][0]),y2:px(s[1][1]),'class':'answer'},G.answer));
+  if(finished&&pz.kind==='n'&&pz.hit)pz.giv.concat(pz.hit.rs).forEach(q=>el('rect',{x:px(q.x),y:px(q.y),width:q.w*CELL,height:q.h*CELL,'class':'okfill'},G.player));
+  else if(finished&&(pz.kind==='p'||pz.kind==='l'))el('polygon',{points:pts2s(pz.kind==='p'?pz.pts.concat(pz.rpts):pz.pts.concat(pz.rpts.slice().reverse())),'class':'okfill'},G.player);
+  segs.forEach(s=>el('line',{x1:px(s[0][0]),y1:px(s[0][1]),x2:px(s[1][0]),y2:px(s[1][1]),'class':'band'+(s[2]?' dash':'')+(finished?' ok':'')},G.player));
   segs.forEach(s=>el('circle',{cx:px(s[1][0]),cy:px(s[1][1]),r:3.5,'class':'joint'+(finished?' ok':'')},G.player));
   if(cur)el('circle',{cx:px(cur[0]),cy:px(cur[1]),r:11,'class':'sel'},G.sel);
 }
@@ -302,9 +409,10 @@ function onTap(e){
   const gx=Math.round((sx-PAD)/CELL),gy=Math.round((sy-PAD)/CELL);
   if(gx<0||gx>10||gy<0||gy>10||Math.hypot(sx-px(gx),sy-px(gy))>CELL*.75)return;
   hist.push({s:segs.slice(),c:cur});
-  if(!cur)cur=[gx,gy];else if(cur[0]===gx&&cur[1]===gy)cur=null;else{segs.push([cur,[gx,gy]]);cur=[gx,gy]}
+  if(!cur)cur=[gx,gy];else if(cur[0]===gx&&cur[1]===gy)cur=null;else{segs.push([cur,[gx,gy],dashMode?1:0]);cur=[gx,gy]}
   render();
   if(isDone())solved();
+  else if(pz.kind==='c'){const all=prim(segs),need=uni(pz.missS,pz.missD);if(sub(need,all)&&sub(all,uni(pz.givS,need)))say('모양은 맞아요! 보이는 모서리는 실선, 보이지 않는 모서리는 점선으로 그려야 해요.')}
 }
 /* 완성했을 때 보드 가운데에서 색종이가 터진다. 약 1.8초 뒤 사라진다. 학교 기기에서 애니메이션 효과가 꺼져 있는 경우가 많아 동작 줄이기 설정과 상관없이 나오게 했다 */
 function confetti(){
@@ -336,17 +444,24 @@ const say=t=>{$('msg').textContent=t};
 function setClock(t){$('clock').textContent=t}
 
 /* ===== 학생 흐름 ===== */
+let dashMode=false,pracSel='all';
+function setDash(v){dashMode=v;const b=$('dash');b.setAttribute('aria-pressed',v?'true':'false');b.textContent=v?'점선으로 그리는 중':'점선으로 그리기'}
+function toolsFor(){$('dash').hidden=pz.kind!=='c';setDash(false)}
+const howTo=k=>k==='p'?'빨간 점(대칭의 중심)을 중심으로 180° 돌린 나머지 절반을 이어서 점대칭도형을 완성해요.'
+  :k==='l'?'대칭축을 거울처럼 접었을 때 겹치는 모양을 건너편에 만들어요.'
+  :k==='c'?'겨냥도에서 빠진 모서리를 그려 넣어요. 보이는 모서리는 실선, 보이지 않는 모서리는 「점선으로 그리기」를 누른 뒤 그려요.'
+  :'전개도에서 빠진 면'+(pz&&pz.miss===2?' 2개':'')+'을 그려 넣어 전개도를 완성해요. 접었을 때 겹치는 면이 없어야 해요.';
 function newPractice(){
-  const i=Math.floor(Math.random()*PZ.length);
-  pz=inst(i,{t:Math.random()<.5,x:Math.random()<.5,y:Math.random()<.5});
-  mode='practice';segs=[];cur=null;hist=[];finished=false;showAns=false;live=true;
-  $('veil').hidden=true;$('newp').hidden=false;$('linkWrap').hidden=false;$('sguide').hidden=false;
-  setClock('');say('연습 시간이에요. '+(pz.kind==='p'?'그림은 도형의 절반이에요. 빨간 점(대칭의 중심)을 중심으로 180° 돌린 나머지 절반을 이어서 점대칭도형을 완성해 보세요.':'대칭축을 거울처럼 접었을 때 겹치는 모양을 건너편에 만들어 보세요.')+' 선생님이 시작하면 대결이 열려요.');
+  const i=pickIdx('all',pracSel);
+  pz=inst(i,{t:Math.random()<.5,x:Math.random()<.5,y:Math.random()<.5,s:Math.floor(Math.random()*1e9)});
+  mode='practice';segs=[];cur=null;hist=[];finished=false;showAns=false;live=true;toolsFor();
+  $('veil').hidden=true;$('newp').hidden=false;$('linkWrap').hidden=!(pz.kind==='p'||pz.kind==='l');$('sguide').hidden=false;
+  setClock('');say('연습 시간이에요. '+howTo(pz.kind)+' 선생님이 시작하면 대결이 열려요.');
   render();
 }
 function startRace(){
   const p=g.puzzle;pz=inst(p.i,p);
-  mode='race';curRound=g.round;segs=[];cur=null;hist=[];finished=false;showAns=false;live=false;results={};
+  mode='race';curRound=g.round;segs=[];cur=null;hist=[];finished=false;showAns=false;live=false;results={};toolsFor();
   if(unsubR)unsubR();
   unsubR=onValue(R('results/'+curRound),s=>{results=s.val()||{};showRank()});
   $('newp').hidden=true;$('linkWrap').hidden=true;$('sguide').hidden=true;
@@ -356,7 +471,7 @@ function showRank(){
   if(mode!=='race'||g.state!=='done')return;
   const ord=Object.entries(results).sort((a,b)=>a[1]-b[1]);
   const idx=ord.findIndex(a=>a[0]===String(no));
-  say(idx>=0?'끝! 나는 '+(idx+1)+'등 ('+fmt(ord[idx][1])+'), 전체 '+ord.length+'명이 완성했어요.':'시간이 끝났어요. 정답은 초록 점선이에요.');
+  say(idx>=0?'끝! 나는 '+(idx+1)+'등 ('+fmt(ord[idx][1])+'), 전체 '+ord.length+'명이 완성했어요.':'시간이 끝났어요. 정답은 초록색 선이에요.');
 }
 setInterval(()=>{
   if(isT||mode!=='race')return;
@@ -364,7 +479,7 @@ setInterval(()=>{
     const t=now()-g.startAt;
     if(t<0){const v=$('veil');v.className='veil';v.textContent=Math.ceil(-t/1000);v.hidden=false;setClock('');return}
     $('veil').hidden=true;
-    if(!live){live=true;say(pz.kind==='p'?'빨간 점을 중심으로 180° 돌린 나머지 절반을 먼저 완성하세요!':'대칭축 건너편에 거울처럼 같은 모양을 먼저 완성하세요!');render()}
+    if(!live){live=true;say('먼저 완성하세요! '+howTo(pz.kind));render()}
     setClock(fmt(t));
   }else if(finished)setClock(fmt(finMs));
 },100);
@@ -394,7 +509,7 @@ function showNums(){
   unsubP=onValue(R('players'),s=>{const p=s.val()||{};NUMS.forEach(i=>{const b=$('n'+i);if(b)b.disabled=!!p[i]&&String(i)!==String(no)})});
 }
 function studentInit(){
-  $('sub').textContent='점대칭과 선대칭 문제를 풀어요. 선생님이 시작하면 모두 같은 문제를 동시에 풀고, 빨리 완성한 순서대로 순위가 정해져요.';
+  $('sub').textContent='대칭도형과 직육면체(겨냥도·전개도) 문제를 풀어요. 선생님이 시작하면 모두 같은 문제를 동시에 풀고, 빨리 완성한 순서대로 순위가 정해져요.';
   buildBoard();
   const n0=$('nums');
   [['여학생',GIRLS],['남학생',BOYS]].forEach(([t,list])=>{
@@ -407,6 +522,7 @@ function studentInit(){
   $('undo').onclick=()=>{if(!canPlay())return;const h=hist.pop();if(!h)return;segs=h.s;cur=h.c;render()};
   $('clear').onclick=()=>{if(!canPlay()||(!segs.length&&!cur))return;hist.push({s:segs.slice(),c:cur});segs=[];cur=null;render()};
   $('newp').onclick=newPractice;$('links').onchange=render;
+  $('dash').onclick=()=>{setDash(!dashMode)};
   no=loadNo();
   if(no&&cls)enter();else{no=null;$('join').hidden=false}
 }
@@ -417,11 +533,13 @@ function enter(){
   $('who').textContent=cls+'반 '+no+'번 친구 ';
   const ch=document.createElement('button');ch.className='btn';ch.type='button';ch.textContent='번호 바꾸기';ch.style.minHeight='30px';ch.style.padding='2px 8px';
   ch.onclick=()=>{if(g.state==='play')return;clearNo();location.reload()};$('who').appendChild(ch);chBtn=ch;lockChange();
-  register();onValue(R('game'),s=>onGame(s.val()));
+  register();
+  onValue(R('prac'),s=>{pracSel=s.val()||'all';if(mode==='practice'&&pz&&!kOk(pz.kind,pracSel)&&!segs.length)newPractice()});
+  onValue(R('game'),s=>onGame(s.val()));
 }
 
 /* ===== 교사 화면 ===== */
-let players={},tscores={},level='easy',kindSel='all';
+let players={},tscores={},level='easy',kindSel=ls('pg.ty')||'sym';
 function teacherInit(){
   $('app').classList.add('wide');
   $('sguide').hidden=true;
@@ -430,13 +548,13 @@ function teacherInit(){
   const sg=$('clsSeg');
   for(let c=1;c<=CLASSES;c++){const l=document.createElement('label'),i=document.createElement('input'),sp=document.createElement('span');
     i.type='radio';i.name='cl';i.value=c;i.checked=String(c)===cls;sp.textContent=c+'반';
-    i.onchange=()=>{if(i.checked){cls=String(c);ls('pg.tc',cls);listenT()}};
+    i.onchange=()=>{if(i.checked){cls=String(c);ls('pg.tc',cls);listenT();set(R('prac'),kindSel)}};
     l.appendChild(i);l.appendChild(sp);sg.appendChild(l)}
-  const open=()=>{$('pinForm').hidden=true;$('teacher').hidden=false;listenT()};
+  const open=()=>{$('pinForm').hidden=true;$('teacher').hidden=false;listenT();set(R('prac'),kindSel)};
   if(ls('pg.t')==='1')open();else $('pinForm').hidden=false;
   $('pinForm').onsubmit=e=>{e.preventDefault();if($('pin').value===TEACHER_PIN){ls('pg.t','1');open()}else $('pinMsg').textContent='비밀번호가 달라요.'};
   document.querySelectorAll('input[name="lv"]').forEach(r=>r.onchange=()=>{if(r.checked)level=r.value});
-  document.querySelectorAll('input[name="ty"]').forEach(r=>r.onchange=()=>{if(r.checked)kindSel=r.value});
+  document.querySelectorAll('input[name="ty"]').forEach(r=>{r.checked=r.value===kindSel;r.onchange=()=>{if(r.checked){kindSel=r.value;ls('pg.ty',kindSel);set(R('prac'),kindSel)}}});
   $('tgo').onclick=()=>g.state==='play'?endRound():startRound();
   $('treset').onclick=()=>{if(confirm(cls+'반의 누적 점수와 이번 라운드 기록을 모두 지우고 처음부터 시작할까요?')){results={};update(R(''),{scores:null,results:null,game:null})}};
 }
@@ -452,10 +570,9 @@ function listenT(){
   uns.push(()=>{if(un)un()});
 }
 async function startRound(){
-  const pool=PZ.map((p,i)=>i).filter(i=>(level==='all'||PZ[i][0]===level)&&(kindSel==='all'||PZ[i][3]===kindSel));
-  const i=pool[Math.floor(Math.random()*pool.length)];
+  const i=pickIdx(level,kindSel);
   const round=((g&&g.round)||0)+1;
-  await set(R('game'),{round,state:'play',startAt:now()+4000,level,puzzle:{i,t:Math.random()<.5,x:Math.random()<.5,y:Math.random()<.5}});
+  await set(R('game'),{round,state:'play',startAt:now()+4000,level,puzzle:{i,t:Math.random()<.5,x:Math.random()<.5,y:Math.random()<.5,s:Math.floor(Math.random()*1e9)}});
 }
 /* 순위별 점수: 1~5등 3점, 6~10등 2점, 그 밖에 완성한 친구 1점. 완성하지 못한 친구는 기록이 없어서 0점 */
 const rankPts=i=>i<5?3:i<10?2:1;
