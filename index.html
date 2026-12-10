@@ -910,9 +910,9 @@ async function endRound(){
 function teacherView(){
   if(!isT)return;
   const n=Object.keys(players).length,ord=Object.entries(results).sort((a,b)=>a[1]-b[1]);
-  $('tgo').textContent=g.state==='play'?'종료':'시작';$('tgo').classList.toggle('stop',g.state==='play');$('tmsg').classList.toggle('live',g.state==='play');
+  $('tgo').textContent=g.state==='play'?'종료':g.state==='done'?'다음 문제 출제':'시작';$('tgo').classList.toggle('stop',g.state==='play');$('tmsg').classList.toggle('live',g.state==='play');
   $('tstat').textContent='접속 '+n+'명'+(g.state==='play'?' · 완성 '+ord.length+'명':'');
-  $('tmsg').textContent=g.state==='play'?(g.round+'라운드 진행 중이에요.'):g.state==='done'?(g.round+'라운드가 끝났어요. 도형 이름: '+PZ[g.puzzle.i][1]):'난이도와 단원을 고르고 시작을 누르세요.';
+  $('tmsg').textContent=g.state==='play'?(g.round+'라운드 진행 중이에요.'):g.state==='done'?(g.round+'라운드가 끝났어요. (문제: '+PZ[g.puzzle.i][1]+') 설정을 바꾸고 「다음 문제 출제」를 누르세요.'):'난이도와 단원을 고르고 시작을 누르세요.';
   $('tmsg').textContent='방 '+cls+' · '+$('tmsg').textContent;
   const rk=$('trank');rk.replaceChildren();
   ord.forEach((a,i)=>{const li=document.createElement('li');li.innerHTML='<b>'+(i+1)+'등</b>'+a[0]+'번 '+fmt(a[1])+(g.state==='done'?' (+'+rankPts(i)+')':'');rk.appendChild(li)});
