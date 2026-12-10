@@ -81,6 +81,28 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
 .guide ol{margin:8px 0 0;padding-left:22px}
 .guide li{margin:6px 0}
 .guide ul{margin:4px 0 0;padding-left:18px}
+#teacher{display:flex;flex-direction:column;gap:12px}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px 22px;background:linear-gradient(135deg,#1b2a3a,#3a5775);border:none;color:#fff}
+.hero .lab{color:#b9c8d6;font-size:14px}
+.hero .code{font:700 64px/1.05 "Jua","Malgun Gothic",sans-serif;letter-spacing:.2em;color:#ffd43b;margin:2px 0 4px;font-variant-numeric:tabular-nums}
+.hero .hint{margin:0;font-size:13.5px;color:#d3dde6}
+.hero-r{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.hero .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.4)}
+.pill{display:inline-block;padding:5px 14px;border-radius:999px;background:rgba(255,255,255,.16);font-size:14.5px;font-weight:700}
+.ctl{display:flex;flex-direction:column;gap:14px;padding:16px 18px}
+.ctl-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ctl-row>.lab{width:48px;font-weight:700;color:var(--ink);font-size:14px}
+.ctl-act{display:flex;gap:10px;margin-top:2px}
+.ctl-act .main{flex:1;min-height:58px;font-size:22px;border-radius:14px}
+.btn.main.stop{background:#e03131;border-color:#e03131;color:#fff}
+.status{margin:0;padding:11px 16px;border-radius:12px;background:var(--board);font-weight:500;min-height:1.6em}
+.status.live{background:#e7f5ec;color:#1f6f35;font-weight:700}
+@media (prefers-color-scheme:dark){.status.live{background:#173a24;color:#8ce99a}}
+.pinbox{max-width:360px;margin:40px auto 0;padding:28px 24px;text-align:center}
+.pinbox h2{font-size:20px;margin:0 0 4px}
+.pinbox p{margin:0 0 14px;color:var(--mut);font-size:14px}
+.pinbox .row{justify-content:center}
+.pinbox .lab{display:block;margin-top:10px;min-height:1.2em;color:var(--acc)}
 </style></head>
 <body>
 <main class="app" id="app">
@@ -130,17 +152,57 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
   </div>
 
   <!-- 교사: 비밀번호 -->
-  <form class="card row" id="pinForm" hidden>
-    <label for="pin">교사 비밀번호</label>
-    <input class="pin" id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
-    <button class="btn main" type="submit" style="font-size:15px;min-width:0">확인</button>
+  <form class="card pinbox" id="pinForm" hidden>
+    <h2>교사 화면</h2>
+    <p>선생님 비밀번호를 입력하세요.</p>
+    <div class="row">
+      <input class="pin" id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="교사 비밀번호">
+      <button class="btn main" type="submit" style="font-size:15px;min-width:0">확인</button>
+    </div>
     <span class="lab" id="pinMsg"></span>
   </form>
 
   <!-- 교사: 진행 화면 -->
   <section id="teacher" hidden>
-    <details class="card guide" open>
-      <summary>게임 안내</summary>
+    <div class="card hero">
+      <div>
+        <span class="lab">학생 입장 코드</span>
+        <div class="code" id="roomCode" aria-live="polite">----</div>
+        <p class="hint">학생 화면에서 이 4자리를 입력하면 들어와요.</p>
+      </div>
+      <div class="hero-r">
+        <span class="pill" id="tstat">접속 0명</span>
+        <button class="btn" id="newRoom" type="button">새 방 만들기</button>
+      </div>
+    </div>
+    <div class="card ctl">
+      <div class="ctl-row"><span class="lab">난이도</span>
+      <div class="seg" role="radiogroup" aria-label="난이도">
+        <label><input type="radio" name="lv" value="easy" checked><span>쉬움</span></label>
+        <label><input type="radio" name="lv" value="mid"><span>보통</span></label>
+        <label><input type="radio" name="lv" value="hard"><span>어려움</span></label>
+        <label><input type="radio" name="lv" value="all"><span>섞어서</span></label>
+      </div></div>
+      <div class="ctl-row"><span class="lab">단원</span>
+      <div class="seg" role="radiogroup" aria-label="단원">
+        <label><input type="radio" name="un" value="all" checked><span>전체</span></label>
+        <label><input type="radio" name="un" value="sym"><span>대칭</span></label>
+        <label><input type="radio" name="un" value="box"><span>직육면체</span></label>
+      </div></div>
+      <div class="ctl-row" id="tyGrp" hidden><span class="lab">유형</span>
+      <div class="seg" id="tySeg" role="radiogroup" aria-label="유형"></div></div>
+      <div class="ctl-act">
+        <button class="btn main" id="tgo" type="button">시작</button>
+        <button class="btn" id="treset" type="button">전체 초기화</button>
+      </div>
+    </div>
+    <p class="status" id="tmsg"></p>
+    <div class="cols">
+      <div class="card"><h2>이번 라운드 기록</h2><ol class="rk" id="trank"></ol></div>
+      <div class="card"><h2>누적 점수</h2><div class="row" id="tscore"></div></div>
+    </div>
+    <details class="card guide">
+      <summary>게임 안내 (눌러서 보기)</summary>
       <ol>
         <li><b>시작 전:</b> 학생들은 아래 방 코드 4자리를 입력하고 번호를 고른 뒤, 혼자 연습 문제를 풀며 기다려요.</li>
         <li><b>시작:</b> 난이도, 단원, 유형을 고르고 <b>시작</b>을 누르면 3초 카운트다운 뒤 그 방 학생 모두에게 같은 문제가 나와요.</li>
@@ -157,34 +219,6 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
         <li>누적 점수는 방마다 따로 쌓이고, <b>전체 초기화</b>를 누르면 이 방의 점수와 기록이 모두 지워져요.</li>
       </ol>
     </details>
-    <div class="card row">
-      <div class="grp"><span class="lab">방 코드</span>
-      <b id="roomCode" style="font:700 24px/1 'Jua','Malgun Gothic',sans-serif;letter-spacing:.12em;min-width:4.2ch">----</b>
-      <button class="btn" id="newRoom" type="button">새 방 만들기</button></div>
-      <div class="grp"><span class="lab">난이도</span>
-      <div class="seg" role="radiogroup" aria-label="난이도">
-        <label><input type="radio" name="lv" value="easy" checked><span>쉬움</span></label>
-        <label><input type="radio" name="lv" value="mid"><span>보통</span></label>
-        <label><input type="radio" name="lv" value="hard"><span>어려움</span></label>
-        <label><input type="radio" name="lv" value="all"><span>섞어서</span></label>
-      </div></div>
-      <div class="grp"><span class="lab">단원</span>
-      <div class="seg" role="radiogroup" aria-label="단원">
-        <label><input type="radio" name="un" value="all" checked><span>전체</span></label>
-        <label><input type="radio" name="un" value="sym"><span>대칭</span></label>
-        <label><input type="radio" name="un" value="box"><span>직육면체</span></label>
-      </div></div>
-      <div class="grp" id="tyGrp" hidden><span class="lab">유형</span>
-      <div class="seg" id="tySeg" role="radiogroup" aria-label="유형"></div></div>
-      <button class="btn main" id="tgo" type="button">시작</button>
-      <button class="btn" id="treset" type="button">전체 초기화</button>
-      <span class="stat" id="tstat"></span>
-    </div>
-    <p class="msg" id="tmsg" style="padding:0 4px"></p>
-    <div class="cols">
-      <div class="card"><h2>이번 라운드 기록</h2><ol class="rk" id="trank"></ol></div>
-      <div class="card"><h2>누적 점수</h2><div class="row" id="tscore"></div></div>
-    </div>
   </section>
 </main>
 
@@ -741,7 +775,7 @@ async function endRound(){
 function teacherView(){
   if(!isT)return;
   const n=Object.keys(players).length,ord=Object.entries(results).sort((a,b)=>a[1]-b[1]);
-  $('tgo').textContent=g.state==='play'?'종료':'시작';
+  $('tgo').textContent=g.state==='play'?'종료':'시작';$('tgo').classList.toggle('stop',g.state==='play');$('tmsg').classList.toggle('live',g.state==='play');
   $('tstat').textContent='접속 '+n+'명'+(g.state==='play'?' · 완성 '+ord.length+'명':'');
   $('tmsg').textContent=g.state==='play'?(g.round+'라운드 진행 중이에요.'):g.state==='done'?(g.round+'라운드가 끝났어요. 도형 이름: '+PZ[g.puzzle.i][1]):'난이도와 단원을 고르고 시작을 누르세요.';
   $('tmsg').textContent='방 '+cls+' · '+$('tmsg').textContent;
