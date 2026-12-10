@@ -99,8 +99,8 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
 .ctl{display:flex;flex-direction:column;gap:14px;padding:16px 18px}
 .ctl-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ctl-row>.lab{width:48px;font-weight:700;color:var(--ink);font-size:14px}
-.ctl-act{display:flex;gap:10px;margin-top:2px}
-.ctl-act .main{flex:1;min-height:58px;font-size:22px;border-radius:14px}
+.ctl-act{display:flex;gap:10px;margin-top:2px;flex-wrap:wrap}
+.ctl-act .main{flex:1;min-width:150px;min-height:58px;font-size:19px;border-radius:14px}
 .btn.main.stop{background:#e03131;border-color:#e03131;color:#fff}
 .status{margin:0;padding:11px 16px;border-radius:12px;background:var(--board);font-weight:500;min-height:1.6em}
 .status.live{background:#e7f5ec;color:#1f6f35;font-weight:700}
@@ -206,7 +206,8 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
       <div class="ctl-row" id="tyGrp" hidden><span class="lab">유형</span>
       <div class="seg" id="tySeg" role="radiogroup" aria-label="유형"></div></div>
       <div class="ctl-act">
-        <button class="btn main" id="tgo" type="button">시작</button>
+        <button class="btn main" id="tgo" type="button">문제 출제</button>
+        <button class="btn main" id="tnext" type="button">종료 및 다음 문제 출제</button>
         <button class="btn" id="treset" type="button">전체 초기화</button>
       </div>
     </div>
@@ -219,9 +220,9 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
       <summary>게임 안내 (눌러서 보기)</summary>
       <ol>
         <li><b>시작 전:</b> 학생들은 아래 방 코드 4자리를 입력하고 번호를 고른 뒤, 혼자 연습 문제를 풀며 기다려요.</li>
-        <li><b>시작:</b> 난이도, 단원, 유형을 고르고 <b>시작</b>을 누르면 3초 카운트다운 뒤 그 방 학생 모두에게 같은 문제가 나와요.</li>
+        <li><b>문제 출제:</b> 난이도, 단원, 유형을 고르고 <b>문제 출제</b>를 누르면 3초 카운트다운 뒤 그 방 학생 모두에게 같은 문제가 나와요.</li>
         <li><b>대결:</b> 도형을 먼저 완성한 순서대로 순위가 정해져요. 완성하면 초록색으로 바뀌고 기록이 자동으로 저장돼요.</li>
-        <li><b>종료:</b> <b>종료</b>를 누르면 점수가 계산돼요.
+        <li><b>종료 및 다음 문제 출제:</b> 이 버튼을 누르면 점수가 계산되고 바로 다음 문제가 나가요.
           <ul>
             <li>1~5등: 3점</li>
             <li>6~10등: 2점</li>
@@ -229,7 +230,7 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
             <li>끝까지 완성하지 못한 학생: 0점</li>
           </ul>
         </li>
-        <li><b>라운드마다 종료를 꼭 눌러 주세요.</b> 종료하지 않고 다음 라운드를 시작하면 그 라운드의 점수는 들어가지 않아요.</li>
+        <li><b>다음 문제로 넘어갈 때는 꼭 「종료 및 다음 문제 출제」를 눌러 주세요.</b> 누르는 순간 그 문제의 점수가 들어가요. 난이도·단원·유형은 누르기 전에 바꿔 두면 다음 문제부터 적용돼요.</li>
         <li>누적 점수는 방마다 따로 쌓이고, <b>전체 초기화</b>를 누르면 이 방의 점수와 기록이 모두 지워져요.</li>
       </ol>
     </details>
@@ -851,7 +852,7 @@ function renderTy(){
 function teacherInit(){
   $('app').classList.add('wide');
   $('sguide').hidden=true;
-  $('sub').textContent='교사용 화면: 시작과 종료를 누르면 학생 화면이 함께 바뀌어요.';
+  $('sub').textContent='교사용 화면: 문제를 출제하면 학생 화면이 함께 바뀌어요.';
   cls=ls('pg.room')||'';
   $('newRoom').onclick=()=>{if(cls&&!confirm('새 방을 만들까요? 지금 방은 이 화면에서 더 이상 볼 수 없어요. (학생들에게 새 코드를 알려 주세요)'))return;makeRoom()};
   const open=()=>{$('pinForm').hidden=true;$('teacher').hidden=false;if(cls){$('roomCode').textContent=cls;listenT()}else makeRoom()};
@@ -859,7 +860,9 @@ function teacherInit(){
   $('pinForm').onsubmit=e=>{e.preventDefault();if($('pin').value===TEACHER_PIN){ls('pg.t','1');open()}else $('pinMsg').textContent='비밀번호가 달라요.'};
   document.querySelectorAll('input[name="lv"]').forEach(r=>r.onchange=()=>{if(r.checked)level=r.value});
   document.querySelectorAll('input[name="un"]').forEach(r=>r.onchange=()=>{if(r.checked){unit=r.value;kindSel='all';renderTy();if(cls)set(R('cfg/unit'),unit)}});
-  $('tgo').onclick=()=>g.state==='play'?endRound():startRound();
+  let busy=false;
+  $('tgo').onclick=async()=>{if(busy||g.state==='play')return;busy=true;try{await startRound()}finally{busy=false}};
+  $('tnext').onclick=async()=>{if(busy||g.state!=='play')return;busy=true;$('tnext').disabled=true;try{await endRound();await startRound()}finally{busy=false}};
   $('treset').onclick=()=>{if(confirm('이 방(코드 '+cls+')의 누적 점수와 이번 라운드 기록을 모두 지우고 처음부터 시작할까요?')){results={};update(R(''),{scores:null,results:null,game:null})}};
 }
 /* 방 코드: 한 번 쓴 4자리 번호는 shapes/_used에 영구 기록해서 다시 나오지 않는다. runTransaction으로 다른 선생님과 동시에 같은 번호를 뽑는 일도 막는다 */
@@ -910,9 +913,9 @@ async function endRound(){
 function teacherView(){
   if(!isT)return;
   const n=Object.keys(players).length,ord=Object.entries(results).sort((a,b)=>a[1]-b[1]);
-  $('tgo').textContent=g.state==='play'?'종료':g.state==='done'?'다음 문제 출제':'시작';$('tgo').classList.toggle('stop',g.state==='play');$('tmsg').classList.toggle('live',g.state==='play');
+  $('tgo').disabled=g.state==='play';$('tnext').disabled=g.state!=='play';$('tmsg').classList.toggle('live',g.state==='play');
   $('tstat').textContent='접속 '+n+'명'+(g.state==='play'?' · 완성 '+ord.length+'명':'');
-  $('tmsg').textContent=g.state==='play'?(g.round+'라운드 진행 중이에요.'):g.state==='done'?(g.round+'라운드가 끝났어요. (문제: '+PZ[g.puzzle.i][1]+') 설정을 바꾸고 「다음 문제 출제」를 누르세요.'):'난이도와 단원을 고르고 시작을 누르세요.';
+  $('tmsg').textContent=g.state==='play'?(g.round+'라운드 진행 중이에요.'):g.state==='done'?(g.round+'라운드가 끝났어요. (문제: '+PZ[g.puzzle.i][1]+') 설정을 바꾸고 「문제 출제」를 누르세요.'):'난이도, 단원, 유형을 고르고 「문제 출제」를 누르세요.';
   $('tmsg').textContent='방 '+cls+' · '+$('tmsg').textContent;
   const rk=$('trank');rk.replaceChildren();
   ord.forEach((a,i)=>{const li=document.createElement('li');li.innerHTML='<b>'+(i+1)+'등</b>'+a[0]+'번 '+fmt(a[1])+(g.state==='done'?' (+'+rankPts(i)+')':'');rk.appendChild(li)});
