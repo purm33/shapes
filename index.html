@@ -90,7 +90,7 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
   <details class="card guide" id="sguide" open>
     <summary>학생 안내</summary>
     <ol>
-      <li>자기 반과 번호를 정확히 확인하세요.</li>
+      <li>선생님이 알려 준 방 코드 4자리와 내 번호를 정확히 확인하세요.</li>
       <li>게임 시작 전에 연습을 하세요. (대응점 연결선이나 틀린 선 알려주기를 누르면 도움이 됩니다.)</li>
       <li>게임이 시작되면 빨리 완성하는 순서대로 점수를 얻어요.</li>
     </ol>
@@ -98,10 +98,12 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
 
   <!-- 학생: 번호 고르기 -->
   <section class="card" id="join" hidden>
-    <div id="clsStep"><b>우리 반을 눌러 주세요</b><div class="nums" id="clsBtns"></div></div>
+    <form id="clsStep"><b>선생님이 알려 준 방 코드 4자리를 입력하세요</b>
+      <div class="row" style="margin-top:8px"><input class="pin" id="roomIn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="방 코드">
+      <button class="btn main" type="submit" style="font-size:15px;min-width:0">확인</button><span class="lab" id="roomMsg"></span></div></form>
     <div id="numStep" hidden>
       <b><span id="clsLab"></span> 내 번호를 눌러 주세요</b>
-      <button class="btn" id="clsBack" type="button" style="min-height:30px;padding:2px 10px;margin-left:8px">반 바꾸기</button>
+      <button class="btn" id="clsBack" type="button" style="min-height:30px;padding:2px 10px;margin-left:8px">방 코드 다시 입력</button>
       <div class="nums" id="nums"></div>
     </div>
   </section>
@@ -140,8 +142,8 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
     <details class="card guide" open>
       <summary>게임 안내</summary>
       <ol>
-        <li><b>시작 전:</b> 학생들은 자기 반과 번호를 고른 뒤, 혼자 연습 문제를 풀며 기다려요.</li>
-        <li><b>시작:</b> 반, 난이도, 단원, 유형을 고르고 <b>시작</b>을 누르면 3초 카운트다운 뒤 그 반 학생 모두에게 같은 문제가 나와요.</li>
+        <li><b>시작 전:</b> 학생들은 아래 방 코드 4자리를 입력하고 번호를 고른 뒤, 혼자 연습 문제를 풀며 기다려요.</li>
+        <li><b>시작:</b> 난이도, 단원, 유형을 고르고 <b>시작</b>을 누르면 3초 카운트다운 뒤 그 방 학생 모두에게 같은 문제가 나와요.</li>
         <li><b>대결:</b> 도형을 먼저 완성한 순서대로 순위가 정해져요. 완성하면 초록색으로 바뀌고 기록이 자동으로 저장돼요.</li>
         <li><b>종료:</b> <b>종료</b>를 누르면 점수가 계산돼요.
           <ul>
@@ -152,12 +154,13 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
           </ul>
         </li>
         <li><b>라운드마다 종료를 꼭 눌러 주세요.</b> 종료하지 않고 다음 라운드를 시작하면 그 라운드의 점수는 들어가지 않아요.</li>
-        <li>누적 점수는 반별로 따로 쌓이고, <b>전체 초기화</b>를 누르면 고른 반의 점수와 기록이 모두 지워져요.</li>
+        <li>누적 점수는 방마다 따로 쌓이고, <b>전체 초기화</b>를 누르면 이 방의 점수와 기록이 모두 지워져요.</li>
       </ol>
     </details>
     <div class="card row">
-      <div class="grp"><span class="lab">반</span>
-      <div class="seg" id="clsSeg" role="radiogroup" aria-label="반"></div></div>
+      <div class="grp"><span class="lab">방 코드</span>
+      <b id="roomCode" style="font:700 24px/1 'Jua','Malgun Gothic',sans-serif;letter-spacing:.12em;min-width:4.2ch">----</b>
+      <button class="btn" id="newRoom" type="button">새 방 만들기</button></div>
       <div class="grp"><span class="lab">난이도</span>
       <div class="seg" role="radiogroup" aria-label="난이도">
         <label><input type="radio" name="lv" value="easy" checked><span>쉬움</span></label>
@@ -187,12 +190,11 @@ input.pin{font:700 20px sans-serif;width:6ch;text-align:center;padding:6px;borde
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getDatabase,ref,set,update,onValue,get,onDisconnect} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {getDatabase,ref,set,update,onValue,get,onDisconnect,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 /* ===== 설정: 교사 화면 비밀번호는 여기서 바꾸세요 ===== */
 const TEACHER_PIN='1234';
-/* 반: 1~8반 / 번호: 여학생 1~15번, 남학생 51~65번 */
-const CLASSES=8;
+/* 방 코드 4자리 / 번호: 여학생 1~15번, 남학생 51~65번 */
 const GIRLS=Array.from({length:15},(_,i)=>i+1),BOYS=Array.from({length:15},(_,i)=>i+51),NUMS=GIRLS.concat(BOYS);
 const db=getDatabase(initializeApp({
   apiKey:"AIzaSyAzd6e5ZMFHuXBT6UdVmoUPy7eJNNChS1M",
@@ -629,7 +631,7 @@ function register(){
 }
 let unsubP=null;
 function showNums(){
-  $('clsStep').hidden=true;$('numStep').hidden=false;$('clsLab').textContent=cls+'반';
+  $('clsStep').hidden=true;$('numStep').hidden=false;$('clsLab').textContent='방 '+cls;
   NUMS.forEach(i=>{const b=$('n'+i);if(b)b.disabled=false});
   if(unsubP)unsubP();
   unsubP=onValue(R('players'),s=>{const p=s.val()||{};NUMS.forEach(i=>{const b=$('n'+i);if(b)b.disabled=!!p[i]&&String(i)!==String(no)})});
@@ -642,8 +644,14 @@ function studentInit(){
     const h=document.createElement('div');h.className='lab';h.style.gridColumn='1/-1';h.textContent=t;n0.appendChild(h);
     list.forEach(i=>{const b=document.createElement('button');b.className='btn';b.type='button';b.textContent=i;b.id='n'+i;b.onclick=()=>pick(i);n0.appendChild(b)});
   });
-  const cb=$('clsBtns');
-  for(let c=1;c<=CLASSES;c++){const b=document.createElement('button');b.className='btn';b.type='button';b.textContent=c+'반';b.onclick=()=>{cls=String(c);showNums()};cb.appendChild(b)}
+  $('clsStep').onsubmit=async e=>{
+    e.preventDefault();const v=$('roomIn').value.trim(),m=$('roomMsg');
+    if(!/^[0-9]{4}$/.test(v)){m.textContent='숫자 4자리를 입력하세요.';return}
+    m.textContent='확인 중…';
+    try{const s=await get(ref(db,'shapes/'+v+'/meta'));if(!s.exists()){m.textContent='없는 방 코드예요. 선생님께 다시 확인하세요.';return}}
+    catch(err){m.textContent='연결에 실패했어요. 다시 눌러 주세요.';return}
+    m.textContent='';cls=v;showNums();
+  };
   $('clsBack').onclick=()=>{if(unsubP)unsubP();unsubP=null;$('numStep').hidden=true;$('clsStep').hidden=false};
   $('undo').onclick=()=>{if(!canPlay())return;const h=hist.pop();if(!h)return;segs=h.s;cur=h.c;render()};
   $('clear').onclick=()=>{if(!canPlay()||(!segs.length&&!cur))return;hist.push({s:segs.slice(),c:cur});segs=[];cur=null;render()};
@@ -655,7 +663,7 @@ function pick(i){no=String(i);saveNo(no);enter()}
 function enter(){
   $('join').hidden=true;$('stage').hidden=false;$('boardCard').hidden=false;$('tools').hidden=false;
   if(unsubP){unsubP();unsubP=null}
-  $('who').textContent=cls+'반 '+no+'번 친구 ';
+  $('who').textContent='방 '+cls+' · '+no+'번 친구 ';
   const ch=document.createElement('button');ch.className='btn';ch.type='button';ch.textContent='번호 바꾸기';ch.style.minHeight='30px';ch.style.padding='2px 8px';
   ch.onclick=()=>{if(g.state==='play')return;clearNo();location.reload()};$('who').appendChild(ch);chBtn=ch;lockChange();
   onValue(R('cfg/unit'),s=>{pracUnit=s.val()||'all'});
@@ -675,19 +683,31 @@ function teacherInit(){
   $('app').classList.add('wide');
   $('sguide').hidden=true;
   $('sub').textContent='교사용 화면: 시작과 종료를 누르면 학생 화면이 함께 바뀌어요.';
-  cls=ls('pg.tc')||'1';
-  const sg=$('clsSeg');
-  for(let c=1;c<=CLASSES;c++){const l=document.createElement('label'),i=document.createElement('input'),sp=document.createElement('span');
-    i.type='radio';i.name='cl';i.value=c;i.checked=String(c)===cls;sp.textContent=c+'반';
-    i.onchange=()=>{if(i.checked){cls=String(c);ls('pg.tc',cls);listenT()}};
-    l.appendChild(i);l.appendChild(sp);sg.appendChild(l)}
-  const open=()=>{$('pinForm').hidden=true;$('teacher').hidden=false;listenT()};
+  cls=ls('pg.room')||'';
+  $('newRoom').onclick=()=>{if(cls&&!confirm('새 방을 만들까요? 지금 방은 이 화면에서 더 이상 볼 수 없어요. (학생들에게 새 코드를 알려 주세요)'))return;makeRoom()};
+  const open=()=>{$('pinForm').hidden=true;$('teacher').hidden=false;if(cls){$('roomCode').textContent=cls;listenT()}else makeRoom()};
   if(ls('pg.t')==='1')open();else $('pinForm').hidden=false;
   $('pinForm').onsubmit=e=>{e.preventDefault();if($('pin').value===TEACHER_PIN){ls('pg.t','1');open()}else $('pinMsg').textContent='비밀번호가 달라요.'};
   document.querySelectorAll('input[name="lv"]').forEach(r=>r.onchange=()=>{if(r.checked)level=r.value});
-  document.querySelectorAll('input[name="un"]').forEach(r=>r.onchange=()=>{if(r.checked){unit=r.value;kindSel='all';renderTy();set(R('cfg/unit'),unit)}});
+  document.querySelectorAll('input[name="un"]').forEach(r=>r.onchange=()=>{if(r.checked){unit=r.value;kindSel='all';renderTy();if(cls)set(R('cfg/unit'),unit)}});
   $('tgo').onclick=()=>g.state==='play'?endRound():startRound();
-  $('treset').onclick=()=>{if(confirm(cls+'반의 누적 점수와 이번 라운드 기록을 모두 지우고 처음부터 시작할까요?')){results={};update(R(''),{scores:null,results:null,game:null})}};
+  $('treset').onclick=()=>{if(confirm('이 방(코드 '+cls+')의 누적 점수와 이번 라운드 기록을 모두 지우고 처음부터 시작할까요?')){results={};update(R(''),{scores:null,results:null,game:null})}};
+}
+/* 방 코드: 한 번 쓴 4자리 번호는 shapes/_used에 영구 기록해서 다시 나오지 않는다. runTransaction으로 다른 선생님과 동시에 같은 번호를 뽑는 일도 막는다 */
+async function makeRoom(){
+  $('roomCode').textContent='…';$('newRoom').disabled=true;
+  try{
+    for(let k=0;k<80;k++){
+      const c=String(1000+Math.floor(Math.random()*9000));
+      const r=await runTransaction(ref(db,'shapes/_used/'+c),cur=>cur===null?Date.now():undefined);
+      if(!r.committed)continue;
+      await set(ref(db,'shapes/'+c+'/meta'),{at:Date.now()});
+      cls=c;ls('pg.room',c);$('roomCode').textContent=c;
+      await set(R('cfg/unit'),unit);listenT();return;
+    }
+    $('roomCode').textContent='----';$('tmsg').textContent='새 방 코드를 만들지 못했어요. 다시 눌러 주세요.';
+  }catch(e){$('roomCode').textContent=cls||'----';$('tmsg').textContent='방을 만들지 못했어요. 인터넷 연결과 규칙을 확인해 주세요.'}
+  finally{$('newRoom').disabled=false}
 }
 let uns=[];
 function listenT(){
@@ -724,7 +744,7 @@ function teacherView(){
   $('tgo').textContent=g.state==='play'?'종료':'시작';
   $('tstat').textContent='접속 '+n+'명'+(g.state==='play'?' · 완성 '+ord.length+'명':'');
   $('tmsg').textContent=g.state==='play'?(g.round+'라운드 진행 중이에요.'):g.state==='done'?(g.round+'라운드가 끝났어요. 도형 이름: '+PZ[g.puzzle.i][1]):'난이도와 단원을 고르고 시작을 누르세요.';
-  $('tmsg').textContent=cls+'반 · '+$('tmsg').textContent;
+  $('tmsg').textContent='방 '+cls+' · '+$('tmsg').textContent;
   const rk=$('trank');rk.replaceChildren();
   ord.forEach((a,i)=>{const li=document.createElement('li');li.innerHTML='<b>'+(i+1)+'등</b>'+a[0]+'번 '+fmt(a[1])+(g.state==='done'?' (+'+rankPts(i)+')':'');rk.appendChild(li)});
   const sc=$('tscore');sc.replaceChildren();
