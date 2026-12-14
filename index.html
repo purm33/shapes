@@ -34,6 +34,12 @@ h1{margin:0;font:700 25px/1.2 "Jua","Apple SD Gothic Neo","Malgun Gothic",sans-s
 .board{position:relative;padding:10px}
 .board svg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .veil{position:absolute;inset:10px;display:grid;place-items:center;border-radius:12px;background:var(--board);font:700 110px/1 "Jua","Malgun Gothic",sans-serif;text-align:center;pointer-events:none;padding:16px}
+.fold3d{position:absolute;inset:10px;border-radius:12px;background:var(--board);overflow:hidden;perspective:1400px;opacity:0;transition:opacity .4s;z-index:5}
+.fold3d.on{opacity:1}
+.fold3d .scene,.fold3d .fc{position:absolute;transform-style:preserve-3d}
+.fold3d .fc{box-sizing:border-box;border:3px solid var(--ink);backface-visibility:visible}
+.fold3d .fbtns{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.fold3d .fbtns button{min-height:36px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 15px "Noto Sans KR","Malgun Gothic",sans-serif;cursor:pointer}
 .veil.s{font-size:22px;line-height:1.5}
 .bg{fill:var(--board)}.peg{fill:var(--peg)}.ctr{fill:var(--acc)}
 .ctr-ring{fill:none;stroke:var(--acc);stroke-width:2.5}
@@ -718,8 +724,57 @@ function confetti(){
     if(dt<1800)requestAnimationFrame(f);else c.remove();
   });
 }
+/* 전개도를 맞게 그리면 면들을 접어 직육면체(정육면체)가 되는 모습을 3D로 보여 준다.
+   맨 가운데 면(이웃이 가장 많은 면)을 바닥에 두고, 나머지 면을 이웃한 변을 따라 90°씩 접는다. 화면을 누르거나 「닫기」로 닫는다 */
+function closeFold(){const o=$('boardCard').querySelector('.fold3d');if(o)o.remove()}
+function foldShow(){
+  closeFold();
+  if(!pz||pz.kind!=='n'||pz.hit<0)return;
+  const rs=pz.alts[pz.hit].r.map(r=>({x1:r[0],y1:r[1],x2:r[2],y2:r[3]}));
+  const card=$('boardCard'),sb=svg.getBoundingClientRect(),cb=card.getBoundingClientRect();
+  const sc=sb.width/VB,U=CELL*sc;
+  const ov=document.createElement('div');ov.className='fold3d';
+  ov.style.inset=(sb.top-cb.top)+'px auto auto '+(sb.left-cb.left)+'px';ov.style.width=sb.width+'px';ov.style.height=sb.height+'px';
+  const ov1=(a1,a2,b1,b2)=>Math.min(a2,b2)-Math.max(a1,b1)>0;
+  const side=(a,b)=>a.x2===b.x1&&ov1(a.y1,a.y2,b.y1,b.y2)?'E':b.x2===a.x1&&ov1(a.y1,a.y2,b.y1,b.y2)?'W':a.y2===b.y1&&ov1(a.x1,a.x2,b.x1,b.x2)?'S':b.y2===a.y1&&ov1(a.x1,a.x2,b.x1,b.x2)?'N':null;
+  const nb=rs.map((a,i)=>rs.map((b,j)=>i!==j&&side(a,b)?j:-1).filter(j=>j>=0));
+  let root=0;nb.forEach((n,i)=>{if(n.length>nb[root].length)root=i});
+  const cols=['#ffd43b','#74c0fc','#8ce99a','#ffa8a8','#d0bfff','#ffc078'];
+  const scene=document.createElement('div');scene.className='scene';
+  const R=rs[root],cx=(R.x1+R.x2)/2*U+PAD*sc,cy=(R.y1+R.y2)/2*U+PAD*sc;
+  scene.style.cssText='left:0;top:0;width:100%;height:100%;transform-origin:'+cx+'px '+cy+'px';
+  ov.appendChild(scene);
+  const mk=(i,par,px0,py0)=>{const r=rs[i],d=document.createElement('div');d.className='fc';
+    d.style.cssText+='left:'+((r.x1*U)-px0)+'px;top:'+((r.y1*U)-py0)+'px;width:'+((r.x2-r.x1)*U)+'px;height:'+((r.y2-r.y1)*U)+'px;background:'+cols[i%6]+'e6';
+    par.appendChild(d);return d};
+  const folds=[],seen=new Set([root]);
+  const rootEl=mk(root,scene,-PAD*sc,-PAD*sc);
+  const q=[[root,rootEl]];
+  while(q.length){const [i,el]=q.shift();
+    nb[i].forEach(j=>{if(seen.has(j))return;seen.add(j);
+      const d=mk(j,el,rs[i].x1*U,rs[i].y1*U),sd=side(rs[i],rs[j]);
+      d.style.transformOrigin=sd==='E'?'left center':sd==='W'?'right center':sd==='S'?'center top':'center bottom';
+      folds.push([d,sd==='E'?'rotateY(-':sd==='W'?'rotateY(':sd==='S'?'rotateX(':'rotateX(-']);
+      q.push([j,d])})}
+  const bt=document.createElement('div');bt.className='fbtns';
+  const b1=document.createElement('button'),b2=document.createElement('button');
+  b1.type=b2.type='button';b1.textContent='다시 접기';b2.textContent='닫기';
+  b1.onclick=e=>{e.stopPropagation();foldShow()};b2.onclick=e=>{e.stopPropagation();closeFold()};
+  bt.append(b1,b2);ov.appendChild(bt);ov.onclick=()=>closeFold();
+  card.appendChild(ov);requestAnimationFrame(()=>ov.classList.add('on'));
+  const ease=t=>t<0?0:t>1?1:t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+  const cz=-((Math.min(R.x2-R.x1,R.y2-R.y1))*U)/2;
+  let t0=0;
+  requestAnimationFrame(function f(t){
+    if(!ov.isConnected)return;if(!t0)t0=t;const ms=t-t0;
+    const tilt=ease((ms-500)/900),fold=ease((ms-1400)/2000),spin=Math.max(0,ms-3600)/6000;
+    scene.style.transform='translate('+((sb.width/2-cx)*fold)+'px,'+((sb.height/2-cy-cz*.6)*fold)+'px) scale('+(1+.5*fold)+') rotateX('+(58*tilt)+'deg) rotateZ('+(-25*tilt-360*spin)+'deg)';
+    folds.forEach(([d,r])=>{d.style.transform=r+(90*fold)+'deg)'});
+    requestAnimationFrame(f);
+  });
+}
 function solved(){
-  cur=null;finished=true;confetti();
+  cur=null;finished=true;confetti();setTimeout(foldShow,600);
   if(mode==='practice'){say('정답이에요! 「새 연습 문제」를 눌러 계속 연습해요.');render();return}
   finMs=Math.round(now()-g.startAt);
   set(R('results/'+curRound+'/'+no),finMs);
@@ -747,14 +802,14 @@ function toolsFor(prac){
 function newPractice(){
   const kinds=UNIT_KINDS[pracUnit]||UNIT_KINDS.all,pool=PZ.map((p,i)=>i).filter(i=>kinds.includes(PZ[i][3]));
   const i=pool[Math.floor(Math.random()*pool.length)];
-  pz=inst(i,{t:Math.random()<.5,x:Math.random()<.5,y:Math.random()<.5});
+  closeFold();pz=inst(i,{t:Math.random()<.5,x:Math.random()<.5,y:Math.random()<.5});
   mode='practice';segs=[];cur=null;hist=[];finished=false;showAns=false;live=true;
   $('veil').hidden=true;toolsFor(true);$('sguide').hidden=false;
   setClock('');say('연습 시간이에요. '+taskMsg(true)+' 선생님이 시작하면 대결이 열려요.');
   render();
 }
 function startRace(){
-  const p=g.puzzle;pz=inst(p.i,p);
+  const p=g.puzzle;closeFold();pz=inst(p.i,p);
   mode='race';curRound=g.round;segs=[];cur=null;hist=[];finished=false;showAns=false;live=false;results={};
   if(unsubR)unsubR();
   unsubR=onValue(R('results/'+curRound),s=>{results=s.val()||{};showRank()});
